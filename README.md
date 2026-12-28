@@ -1,0 +1,100 @@
+# i18n-vaadin prototype
+
+Connects i18n-core to Vaadin Flow, in three pieces:
+
+| Class | Purpose |
+|---|---|
+| `AssociativeI18NProvider` | A Vaadin `I18NProvider` that reads translations with i18n-core, so they can be JSON, XML, properties or Java class bundles |
+| `VaadinLocalizationSettings` | Starts each new `Localizable` in the current UI's locale, and makes its bundles fall back to the base bundle as Vaadin's translations do |
+| `LocalizableComposite` | A `Composite` that is also a `Localizable`, with its own bundle, and follows its UI's locale changes |
+
+## Why Vaadin fits i18n-core
+
+Vaadin keeps a locale for each UI, and when `UI.setLocale` (or
+`VaadinSession.setLocale`) changes it, it notifies every attached component
+that implements `LocaleChangeObserver`. That is the model i18n-core is built
+around: objects that own a locale and react to locale-change events, as Swing
+components do in i18n-swing. `LocalizableComposite` connects the two, so a
+component gets i18n-core's bundle per class, bundle inheritance and typed
+entries, and updates itself when the UI's language changes.
+
+## The translation provider
+
+Vaadin's own `DefaultI18NProvider` reads `vaadin-i18n/translations*.properties`
+with a control of its own, so it never sees JSON or XML.
+`AssociativeI18NProvider` reads the same base name with i18n-core and otherwise
+behaves the same way:
+
+- a locale without a bundle gets the base bundle, not the JVM's default locale
+- a missing key comes back as `!fr: key`, and a missing bundle as the key
+- arguments are formatted with `MessageFormat`
+
+`getResourceBundle(locale)` returns the bundle itself, for typed entries such as
+arrays, which `getTranslation` can't return. Register a subclass that names the
+application's locales:
+
+```java
+public class AppI18NProvider extends AssociativeI18NProvider
+{
+    public AppI18NProvider()
+    {
+        super(List.of(Locale.ENGLISH, Locale.FRENCH));
+    }
+}
+```
+
+## Localizable components
+
+`VaadinLocalizationSettings` is registered in
+`META-INF/services/com.vaadin.flow.server.VaadinServiceInitListener`, so Vaadin
+installs it when its service starts. A component created in a UI's thread then
+starts in that UI's locale. In a background task, read the locale with
+`ui.getLocale()` first and pass it to the object's constructor.
+
+A component extends `LocalizableComposite` and updates its content from its
+bundle when the locale changes:
+
+```java
+public class Greeting extends LocalizableComposite<Span>
+{
+    public Greeting()
+    {
+        addLocaleEventListener(event -> refresh());
+        refresh();
+    }
+
+    private void refresh()
+    {
+        getContent().setText(getResourceBundle().getString("text"));
+    }
+}
+```
+
+Its bundle is `GreetingBundle` in any of the four formats, next to the class.
+
+## Tests
+
+```bash
+mvn test
+```
+
+The tests use UIs without a session, which is enough for Vaadin to deliver
+locale changes. They cover the three formats, the fallback, Vaadin's results for
+missing keys and bundles, typed entries, and components that start in their
+UI's locale, follow its changes, take the locale of the UI they're attached to,
+and stop following a UI they're removed from. One test shows Vaadin's own
+provider finding only the properties translation.
+
+## Not tested yet
+
+- a running Vaadin application, so neither the service registration of
+  `VaadinLocalizationSettings` nor the registration of the provider through
+  Spring or the `i18n.provider` property has been exercised
+- the module path
+- session serialization: i18n-core's delegate isn't serializable, so a UI that
+  contains a `LocalizableComposite` can't be replicated
+
+## Requirements
+
+Java 21 or later (Vaadin 25), and an i18n-core version that includes
+`LocalizationSettings`.
