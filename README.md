@@ -8,6 +8,10 @@ Connects i18n-core to Vaadin Flow, in three pieces:
 | `VaadinLocalizationSettings` | Starts each new `Localizable` in the current UI's locale, and makes its bundles fall back to the base bundle as Vaadin's translations do |
 | `LocalizableComposite` | A `Composite` that is also a `Localizable`, with its own bundle, and follows its UI's locale changes |
 
+The prototype depends on the i18n-core version named in `pom.xml`. That is
+currently an unreleased snapshot, which you have to build and install locally
+first.
+
 ## Why Vaadin fits i18n-core
 
 Vaadin keeps a locale for each UI, and when `UI.setLocale` (or
@@ -147,5 +151,7 @@ read.
 
 ## Requirements
 
-Java 21 or later (Vaadin 25), and an i18n-core version that includes
-`LocalizationSettings`.
+- Java 21 or later, which Vaadin 25 requires
+- an i18n-core version with `LocalizationSettings` and a serializable
+  `LocalizationDelegate`. At the time of writing, that's only the unreleased
+  snapshot.
