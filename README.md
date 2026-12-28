@@ -35,7 +35,8 @@ behaves the same way:
 
 `getResourceBundle(locale)` returns the bundle itself, for typed entries such as
 arrays, which `getTranslation` can't return. Register a subclass that names the
-application's locales:
+application's locales, as a Spring bean in a Spring application, or with the
+`i18n.provider` property otherwise:
 
 ```java
 public class AppI18NProvider extends AssociativeI18NProvider
@@ -46,6 +47,11 @@ public class AppI18NProvider extends AssociativeI18NProvider
     }
 }
 ```
+
+In a Spring Boot application, the property alone doesn't work while
+`vaadin-i18n/*.properties` files exist: Vaadin's auto-configuration then
+registers its own `DefaultI18NProvider` bean, and a bean takes precedence over
+the property. Register the provider as a bean instead.
 
 ## Localizable components
 
@@ -76,6 +82,20 @@ public class Greeting extends LocalizableComposite<Span>
 
 Its bundle is `GreetingBundle` in any of the four formats, next to the class.
 
+## The module path
+
+On the module path, the application module provides its translations and each
+component's bundles through i18n-core's `AssociativeResourceBundleProvider`, as
+for any `Localizable` class, and registers a `GetResourceBundleCallback`. The
+translations' base name needs a package, such as `com.example.translations`;
+pass it to the provider's constructor. `LocalizableComposite` registers the
+callback for the prototype's own module. A translation missing for a locale
+falls back to the base translation, as on the class path, not to the JVM's
+default locale. See `src/test/modulepath/com.example.vaadin`.
+
+This needs an i18n-core version where a provider subclass reads from its own
+module. Vaadin's jars are automatic modules.
+
 ## Serialization
 
 A `LocalizableComposite` can be serialized with its UI and session, as for
@@ -96,7 +116,12 @@ it, and they can't be serialized.
 
 ```bash
 mvn test
+I18N_CORE=1.6.0-SNAPSHOT ./run-modulepath-test.sh
 ```
+
+The module-path script packages the prototype as an automatic module, compiles
+the application module, and runs its checks on a JVM whose default locale is
+German. `I18N_CORE` overrides the i18n-core version in `pom.xml`.
 
 The tests use UIs without a session, which is enough for Vaadin to deliver
 locale changes. They cover the three formats, the fallback, Vaadin's results for
@@ -124,7 +149,7 @@ The first start runs Vaadin's frontend build, which takes a few minutes. Then
 open http://localhost:8097/. A `lang` query parameter, such as `?lang=fr`,
 changes the UI's locale.
 
-Checked in headless Chrome:
+The page also shows which provider Vaadin uses. Checked in headless Chrome:
 
 | Request | Translation | Greeting | Created in |
 |---|---|---|---|
@@ -142,12 +167,47 @@ and Japanese falling back to the base bundle. The French translation and
 greeting come from XML and JSON bundles, which Vaadin's own provider can't
 read.
 
+### The `i18n.provider` property
+
+With the `no-bean` profile, `AppI18NProvider` isn't a bean:
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=no-bean \
+    "-Dspring-boot.run.arguments=--vaadin.i18n.provider=dev.javai18n.vaadin.demo.AppI18NProvider --vaadin.i18n.location-pattern=classpath*:/no-such-folder/*.properties"
+```
+
+The location pattern turns off Vaadin's own provider bean, so that Vaadin reads
+the property, as it does outside Spring. It then creates `AppI18NProvider`, and
+a French browser gets "Bonjour, Ada !" and "Bienvenue". Without the property,
+Vaadin's `DefaultI18NProvider` finds only the German properties file, offers
+only German, and a French browser gets German.
+
+### Session persistence
+
+The `persistence` profile makes Tomcat write sessions to `target/sessions` when
+it stops and read them back when it starts, and turns on
+`vaadin.devmode.sessionSerialization.enabled`, without which Vaadin leaves the
+UIs out of a serialized session in development mode. The `/preserved` view
+keeps its components when the page is reloaded in the same browser tab, and
+shows an id chosen when it was created.
+
+In one headless Chrome tab, driven through the DevTools protocol:
+
+| Step | Instance id | Greeting |
+|---|---|---|
+| load `/preserved` | 5a82db7f-… | Welcome |
+| reload with `?lang=de` | 5a82db7f-… | Willkommen |
+| stop and restart the server, load with `?lang=fr` | 5a82db7f-… | Bienvenue |
+
+The same id after the restart shows that the view and its `Greeting` were
+deserialized from disk, and the French greeting that the component's delegate
+and lambda listener still work. With a `LocalizableComposite` whose delegate
+was `transient`, the same step failed with a `NullPointerException`.
+
 ## Not tested yet
 
-- registering the provider with the `i18n.provider` property instead of as a
-  Spring bean
-- the module path
-- session replication in a running cluster; the tests serialize UIs directly
+- replication between the servers of a cluster; the test restores a session on
+  one server
 
 ## Requirements
 

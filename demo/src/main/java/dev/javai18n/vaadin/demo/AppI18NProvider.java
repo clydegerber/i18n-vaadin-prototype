@@ -19,12 +19,15 @@ package dev.javai18n.vaadin.demo;
 import java.util.List;
 import java.util.Locale;
 import dev.javai18n.vaadin.AssociativeI18NProvider;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * The application's translations, read with i18n-core. Vaadin uses the I18NProvider bean.
+ * The application's translations, read with i18n-core. Vaadin uses the I18NProvider bean. With the no-bean
+ * profile there is no bean, and Vaadin creates the class named in the vaadin.i18n.provider property instead.
  */
 @Component
+@Profile("!no-bean")
 public class AppI18NProvider extends AssociativeI18NProvider
 {
     private static final long serialVersionUID = 1L;

@@ -75,6 +75,12 @@ public class AssociativeI18NProvider implements I18NProvider
         }
     };
 
+    /**
+     * A control that lists a locale's candidates without falling back to the JVM's default locale.
+     */
+    private static final ResourceBundle.Control CANDIDATES =
+            ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT);
+
     private final String baseName;
 
     private final List<Locale> providedLocales;
@@ -175,7 +181,14 @@ public class AssociativeI18NProvider implements I18NProvider
         {
             if (ON_MODULE_PATH)
             {
-                return ResourceBundle.getBundle(baseName, locale);
+                // A named module can't pass a control, so the JDK falls back to the JVM's default locale. A bundle
+                // that isn't one of the locale's candidates came from that fallback; use the base bundle instead.
+                ResourceBundle bundle = ResourceBundle.getBundle(baseName, locale);
+                if (!CANDIDATES.getCandidateLocales(baseName, locale).contains(bundle.getLocale()))
+                {
+                    return ResourceBundle.getBundle(baseName, Locale.ROOT);
+                }
+                return bundle;
             }
             return ResourceBundle.getBundle(baseName, locale, isolatedLoader(), CONTROL);
         }

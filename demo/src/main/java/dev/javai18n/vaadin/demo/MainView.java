@@ -25,6 +25,7 @@ import com.vaadin.flow.i18n.LocaleChangeObserver;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.server.VaadinService;
 
 /**
  * Shows a translation from the I18NProvider, a Localizable component, and the locale the component was created in.
@@ -47,7 +48,11 @@ public class MainView extends VerticalLayout implements BeforeEnterObserver, Loc
         greeting.setId("greeting");
         Span created = new Span("created in " + greeting.getBundleLocale().toLanguageTag());
         created.setId("created");
-        add(translation, greeting, created);
+        VaadinService service = VaadinService.getCurrent();
+        Span provider = new Span(service.getInstantiator().getI18NProvider().getClass().getName()
+                + " / " + service.getDeploymentConfiguration().getStringProperty("i18n.provider", "(not set)"));
+        provider.setId("provider");
+        add(translation, greeting, created, provider);
     }
 
     /**
