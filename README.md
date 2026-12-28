@@ -72,6 +72,22 @@ public class Greeting extends LocalizableComposite<Span>
 
 Its bundle is `GreetingBundle` in any of the four formats, next to the class.
 
+## Serialization
+
+A `LocalizableComposite` can be serialized with its UI and session, as for
+session replication. This needs an i18n-core version with a serializable
+`LocalizationDelegate`. The delegate writes the component's locale and its
+listeners, and loads the bundle again when it's first needed after
+deserialization.
+
+Each listener must be serializable. `LocalizableComposite` has an
+`addLocaleEventListener` overload that takes a
+`SerializableLocaleEventListener`, and Java chooses it for a lambda, so
+`addLocaleEventListener(event -> refresh())` is serializable without a cast. This
+follows Vaadin's own listener interfaces, which extend `Serializable`.
+i18n-core's `LocaleEventListener` doesn't, because i18n-fx's controls implement
+it, and they can't be serialized.
+
 ## Tests
 
 ```bash
@@ -83,7 +99,9 @@ locale changes. They cover the three formats, the fallback, Vaadin's results for
 missing keys and bundles, typed entries, and components that start in their
 UI's locale, follow its changes, take the locale of the UI they're attached to,
 and stop following a UI they're removed from. One test shows Vaadin's own
-provider finding only the properties translation.
+provider finding only the properties translation. `TestSerialization`
+round-trips a component and a UI containing one, and checks that the copy
+still follows locale changes.
 
 ## The demo application
 
@@ -125,8 +143,7 @@ read.
 - registering the provider with the `i18n.provider` property instead of as a
   Spring bean
 - the module path
-- session serialization: i18n-core's delegate isn't serializable, so a UI that
-  contains a `LocalizableComposite` can't be replicated
+- session replication in a running cluster; the tests serialize UIs directly
 
 ## Requirements
 

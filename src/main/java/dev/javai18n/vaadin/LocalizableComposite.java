@@ -34,8 +34,9 @@ import dev.javai18n.core.LocalizationDelegate;
  * updates its content, and gets its own bundle, named after the class, with bundle inheritance from its
  * superclasses.</p>
  *
- * <p>The i18n-core delegate isn't serializable, so a UI that contains one can't be serialized for session
- * replication.</p>
+ * <p>It is serializable, with its locale and listeners, so that a UI that contains it can be serialized with its
+ * session, as for session replication. A lambda passed to {@link #addLocaleEventListener} is serializable, because
+ * the overload that takes a {@link SerializableLocaleEventListener} is chosen for it.</p>
  *
  * @param <T> The type of the composite's content.
  */
@@ -48,7 +49,7 @@ public abstract class LocalizableComposite<T extends Component> extends Composit
      * The delegate that implements Localizable. It starts in i18n-core's initial locale, which is the current UI's
      * locale when {@link VaadinLocalizationSettings} is installed.
      */
-    private final transient LocalizationDelegate delegate = new LocalizationDelegate(this);
+    private final LocalizationDelegate delegate = new LocalizationDelegate(this);
 
     /**
      * Construct a LocalizableComposite.
@@ -97,6 +98,17 @@ public abstract class LocalizableComposite<T extends Component> extends Composit
 
     @Override
     public void addLocaleEventListener(LocaleEventListener listener)
+    {
+        delegate.addLocaleEventListener(listener);
+    }
+
+    /**
+     * Register a serializable listener. A lambda passed to {@code addLocaleEventListener} binds to this overload,
+     * so it is serializable without a cast.
+     *
+     * @param listener The listener to notify when the locale changes.
+     */
+    public void addLocaleEventListener(SerializableLocaleEventListener listener)
     {
         delegate.addLocaleEventListener(listener);
     }
