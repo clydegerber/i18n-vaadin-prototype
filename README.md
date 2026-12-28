@@ -85,11 +85,45 @@ UI's locale, follow its changes, take the locale of the UI they're attached to,
 and stop following a UI they're removed from. One test shows Vaadin's own
 provider finding only the properties translation.
 
+## The demo application
+
+`demo/` is a Spring Boot and Vaadin application that registers
+`AppI18NProvider` as a Spring bean and shows a translation, a `Greeting`
+component, and the locale the component was created in. Install the prototype
+first, then run it:
+
+```bash
+mvn install
+cd demo
+mvn spring-boot:run
+```
+
+The first start runs Vaadin's frontend build, which takes a few minutes. Then
+open http://localhost:8097/. A `lang` query parameter, such as `?lang=fr`,
+changes the UI's locale.
+
+Checked in headless Chrome:
+
+| Request | Translation | Greeting | Created in |
+|---|---|---|---|
+| browser language English | Hello, Ada! | Welcome | en |
+| browser language French | Bonjour, Ada ! | Bienvenue | fr |
+| browser language German | Hallo, Ada! | Willkommen | de |
+| `?lang=fr` | Bonjour, Ada ! | Bienvenue | en |
+| `?lang=ja` | Hello, Ada! | Welcome | en |
+
+The browser-language rows show Vaadin choosing the session locale from the
+provider's locales, and the component starting in it, which means Vaadin
+installed `VaadinLocalizationSettings` from its service registration. The
+`lang` rows show components following a locale change after they were created,
+and Japanese falling back to the base bundle. The French translation and
+greeting come from XML and JSON bundles, which Vaadin's own provider can't
+read.
+
 ## Not tested yet
 
-- a running Vaadin application, so neither the service registration of
-  `VaadinLocalizationSettings` nor the registration of the provider through
-  Spring or the `i18n.provider` property has been exercised
+- registering the provider with the `i18n.provider` property instead of as a
+  Spring bean
 - the module path
 - session serialization: i18n-core's delegate isn't serializable, so a UI that
   contains a `LocalizableComposite` can't be replicated
