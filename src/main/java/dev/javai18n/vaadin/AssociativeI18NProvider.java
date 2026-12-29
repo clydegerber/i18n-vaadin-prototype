@@ -26,7 +26,7 @@ import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 import com.vaadin.flow.i18n.DefaultI18NProvider;
 import com.vaadin.flow.i18n.I18NProvider;
-import dev.javai18n.core.AssociativeResourceBundleControl;
+import dev.javai18n.core.NamespaceBundleLoader;
 
 /**
  * A Vaadin {@link I18NProvider} that reads its translations with i18n-core, so that they can be JSON, XML,
@@ -35,7 +35,9 @@ import dev.javai18n.core.AssociativeResourceBundleControl;
  * <p>It behaves like Vaadin's {@link DefaultI18NProvider}: it reads {@code vaadin-i18n/translations} unless given
  * another base name; a locale without a bundle of its own gets the base bundle, not the JVM's default locale; a
  * missing key is returned as {@code !fr: key}; and arguments are formatted with {@link MessageFormat}. Vaadin's
- * provider reads only properties files, with a control of its own, so it never sees the other formats.</p>
+ * provider reads only properties files, with a control of its own, so it never sees the other formats. This one
+ * loads them with i18n-core's {@link NamespaceBundleLoader}, which works in any class loader and on the module
+ * path.</p>
  *
  * <p>{@link #getResourceBundle(Locale)} returns the bundle itself, for typed entries such as arrays.</p>
  *
@@ -61,26 +63,6 @@ public class AssociativeI18NProvider implements I18NProvider
 
     private static final long serialVersionUID = 1L;
 
-    private static final boolean ON_MODULE_PATH = AssociativeI18NProvider.class.getModule().isNamed();
-
-    /**
-     * i18n-core's control, without the JDK's fallback to the JVM's default locale.
-     */
-    private static final ResourceBundle.Control CONTROL = new AssociativeResourceBundleControl()
-    {
-        @Override
-        public Locale getFallbackLocale(String baseName, Locale locale)
-        {
-            return null;
-        }
-    };
-
-    /**
-     * A control that lists a locale's candidates without falling back to the JVM's default locale.
-     */
-    private static final ResourceBundle.Control CANDIDATES =
-            ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT);
-
     private final String baseName;
 
     private final List<Locale> providedLocales;
@@ -88,15 +70,10 @@ public class AssociativeI18NProvider implements I18NProvider
     private final transient ClassLoader classLoader;
 
     /**
-     * The class loader that {@link #isolatedLoader} was created for.
+     * Loads the translations, falling back to the base bundle. It is not serialized, and is created again when first
+     * needed.
      */
-    private transient ClassLoader isolatedFor;
-
-    /**
-     * A class loader that delegates to {@link #isolatedFor} and gives this provider its own entries in the JDK's
-     * bundle cache, which is keyed by class loader but not by control.
-     */
-    private transient ClassLoader isolatedLoader;
+    private transient NamespaceBundleLoader bundles;
 
     /**
      * Construct a provider for Vaadin's base name, {@code vaadin-i18n.translations}, that loads bundles with the
@@ -177,20 +154,10 @@ public class AssociativeI18NProvider implements I18NProvider
      */
     public ResourceBundle getResourceBundle(Locale locale)
     {
+        ClassLoader loader = (null != classLoader) ? classLoader : AssociativeI18NProvider.class.getClassLoader();
         try
         {
-            if (ON_MODULE_PATH)
-            {
-                // A named module can't pass a control, so the JDK falls back to the JVM's default locale. A bundle
-                // that isn't one of the locale's candidates came from that fallback; use the base bundle instead.
-                ResourceBundle bundle = ResourceBundle.getBundle(baseName, locale);
-                if (!CANDIDATES.getCandidateLocales(baseName, locale).contains(bundle.getLocale()))
-                {
-                    return ResourceBundle.getBundle(baseName, Locale.ROOT);
-                }
-                return bundle;
-            }
-            return ResourceBundle.getBundle(baseName, locale, isolatedLoader(), CONTROL);
+            return bundles().getBundle(locale, loader);
         }
         catch (MissingResourceException e)
         {
@@ -198,14 +165,12 @@ public class AssociativeI18NProvider implements I18NProvider
         }
     }
 
-    private synchronized ClassLoader isolatedLoader()
+    private synchronized NamespaceBundleLoader bundles()
     {
-        ClassLoader loader = (null != classLoader) ? classLoader : AssociativeI18NProvider.class.getClassLoader();
-        if (loader != isolatedFor)
+        if (null == bundles)
         {
-            isolatedLoader = new DelegatingClassLoader(loader);
-            isolatedFor = loader;
+            bundles = new NamespaceBundleLoader(baseName, null, () -> Locale.ROOT);
         }
-        return isolatedLoader;
+        return bundles;
     }
 }

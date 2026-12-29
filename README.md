@@ -26,8 +26,9 @@ entries, and updates itself when the UI's language changes.
 
 Vaadin's own `DefaultI18NProvider` reads `vaadin-i18n/translations*.properties`
 with a control of its own, so it never sees JSON or XML.
-`AssociativeI18NProvider` reads the same base name with i18n-core and otherwise
-behaves the same way:
+`AssociativeI18NProvider` reads the same base name with i18n-core's
+`NamespaceBundleLoader`, which works in any class loader and on the module
+path, and otherwise behaves the same way:
 
 - a locale without a bundle gets the base bundle, not the JVM's default locale
 - a missing key comes back as `!fr: key`, and a missing bundle as the key
@@ -93,8 +94,8 @@ callback for the prototype's own module. A translation missing for a locale
 falls back to the base translation, as on the class path, not to the JVM's
 default locale. See `src/test/modulepath/com.example.vaadin`.
 
-This needs an i18n-core version where a provider subclass reads from its own
-module. Vaadin's jars are automatic modules.
+The translations' provider interface needs no `uses` declaration, but its
+package must be exported. Vaadin's jars are automatic modules.
 
 ## Serialization
 
@@ -116,7 +117,7 @@ it, and they can't be serialized.
 
 ```bash
 mvn test
-I18N_CORE=1.6.0-SNAPSHOT ./run-modulepath-test.sh
+./run-modulepath-test.sh
 ```
 
 The module-path script packages the prototype as an automatic module, compiles
@@ -212,6 +213,6 @@ was `transient`, the same step failed with a `NullPointerException`.
 ## Requirements
 
 - Java 21 or later, which Vaadin 25 requires
-- an i18n-core version with `LocalizationSettings` and a serializable
-  `LocalizationDelegate`. At the time of writing, that's only the unreleased
-  snapshot.
+- an i18n-core version with `LocalizationSettings`, `NamespaceBundleLoader` and
+  a serializable `LocalizationDelegate`. At the time of writing, that's only the
+  unreleased snapshot.
