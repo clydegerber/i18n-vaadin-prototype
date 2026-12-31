@@ -87,15 +87,36 @@ Its bundle is `GreetingBundle` in any of the four formats, next to the class.
 
 On the module path, the application module provides its translations and each
 component's bundles through i18n-core's `AssociativeResourceBundleProvider`, as
-for any `Localizable` class, and registers a `GetResourceBundleCallback`. The
-translations' base name needs a package, such as `com.example.translations`;
-pass it to the provider's constructor. `LocalizableComposite` registers the
-callback for the prototype's own module. A translation missing for a locale
-falls back to the base translation, as on the class path, not to the JVM's
-default locale. See `src/test/modulepath/com.example.vaadin`.
+for any `Localizable` class. i18n-core loads them on that module's behalf,
+through the provider interface the JDK derives from each name: for the
+translations `com.example.translations`, the interface
+`com.example.spi.translationsProvider`, and for a component
+`com.example.Greeting`, `com.example.spi.GreetingProvider`. The translations'
+base name therefore needs a package; pass it to the provider's constructor.
 
-The translations' provider interface needs no `uses` declaration, but its
-package must be exported. Vaadin's jars are automatic modules.
+For each interface, the module declares `uses` and `provides`. It exports the
+interfaces' package to `dev.javai18n.core` and opens the package that contains
+the bundle files:
+
+```java
+module com.example.vaadin {
+    requires dev.javai18n.core;
+    requires dev.javai18n.vaadin;
+    requires com.vaadin.flow.server;
+    exports com.example.spi to dev.javai18n.core;
+    opens com.example;
+    uses com.example.spi.translationsProvider;
+    uses com.example.spi.GreetingProvider;
+    provides com.example.spi.translationsProvider with com.example.spi.ModuleProviderImpl;
+    provides com.example.spi.GreetingProvider with com.example.spi.ModuleProviderImpl;
+}
+```
+
+i18n-core logs a warning when a module lacks the `uses` or the export. A
+translation missing for a locale falls back to the base translation, as on the
+class path, not to the JVM's default locale. See
+`src/test/modulepath/com.example.vaadin`. Vaadin's jars, and the prototype's,
+are automatic modules.
 
 ## Serialization
 

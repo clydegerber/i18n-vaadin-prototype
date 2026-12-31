@@ -22,10 +22,8 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.List;
 import java.util.Locale;
-import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
 import com.vaadin.flow.component.UI;
-import dev.javai18n.core.GetResourceBundleRegistrar;
 import dev.javai18n.vaadin.AssociativeI18NProvider;
 import dev.javai18n.vaadin.VaadinLocalizationSettings;
 
@@ -90,8 +88,6 @@ public final class ModulePathTest
      */
     public static void main(String[] args)
     {
-        GetResourceBundleRegistrar.registerGetResourceBundleCallback(
-                (String baseName, Locale locale) -> ResourceBundle.getBundle(baseName, locale));
         VaadinLocalizationSettings.install();
         AssociativeI18NProvider provider = new AssociativeI18NProvider("com.example.translations",
                 List.of(Locale.ENGLISH, Locale.FRENCH, Locale.GERMAN), null);

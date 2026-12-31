@@ -18,7 +18,6 @@ package dev.javai18n.vaadin;
 
 import java.util.Locale;
 import java.util.ResourceBundle;
-import dev.javai18n.core.GetResourceBundleRegistrar;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.i18n.LocaleChangeEvent;
@@ -35,10 +34,6 @@ import dev.javai18n.core.LocalizationDelegate;
  * updates its content, and gets its own bundle, named after the class, with bundle inheritance from its
  * superclasses.</p>
  *
- * <p>On the module path, i18n-core looks up bundles for each class in the hierarchy through a callback registered for
- * the class's module. This class registers the callback for its own module, which has no bundles, so that the
- * lookup for it finds none and moves on, as on the class path.</p>
- *
  * <p>It is serializable, with its locale and listeners, so that a UI that contains it can be serialized with its
  * session, as for session replication. A lambda passed to {@link #addLocaleEventListener} is serializable, because
  * the overload that takes a {@link SerializableLocaleEventListener} is chosen for it.</p>
@@ -49,12 +44,6 @@ public abstract class LocalizableComposite<T extends Component> extends Composit
         implements Localizable, LocaleChangeObserver
 {
     private static final long serialVersionUID = 1L;
-
-    static
-    {
-        GetResourceBundleRegistrar.registerGetResourceBundleCallback(
-                (String baseName, Locale locale) -> ResourceBundle.getBundle(baseName, locale));
-    }
 
     /**
      * The delegate that implements Localizable. It starts in i18n-core's initial locale, which is the current UI's
